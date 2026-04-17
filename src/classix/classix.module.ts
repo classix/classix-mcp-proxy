@@ -1,9 +1,10 @@
 
-import { MessageTypeEnum, type RegisterMessage } from "../types/message.types.js";
+import { type JsonRpcRequest, type JsonRpcResponse, type RegisterMessage } from "../types/message.types.js";
 import type { ExtendedWebSocket } from "../types/websocket.types.js";
 import { nonce } from "../utility/nonce.js";
 import { ClassiX } from "./classix.class.js";
 
+type McpResponse = JsonRpcResponse | {http_status: number, text?: string};
 
 class ClassiXModule {
   private instances = new Map<string, ClassiX>();
@@ -17,7 +18,7 @@ class ClassiXModule {
     console.log(`${cx} connected from ${websocket.ip}`);
 
     const registerMessage: RegisterMessage = {
-      type: MessageTypeEnum.REGISTER,
+      type: 'register',
       instance: cx.id,
       klio_url: `${this.apiEndpoint}/${cx.nonce}`
     };
@@ -28,6 +29,17 @@ class ClassiXModule {
     });
 
     cx.send(registerMessage);
+  }
+
+
+
+  async handleMcpPostRequest(nonce: string, requestBody: JsonRpcRequest) : Promise<McpResponse> {
+    const cx = this.instances.get(nonce);
+    if (!cx) {
+      return {http_status: 404, text: "No such classix instacne"};
+    }
+
+    return await cx.sendAwaitResponse(requestBody);
   }
 
 }

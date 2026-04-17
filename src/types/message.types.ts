@@ -1,25 +1,26 @@
 
-export enum MessageTypeEnum {
-  REGISTER = 'register',
-  QUERY_TOOLS = 'query_tools'
-};
-
-export type MessageType = `${MessageTypeEnum}`;
-
-
-export interface BasicMessage {
-  type: MessageType;
-  id?: any;
-}
-
-export interface QueryToolsRequest {
-  type: `${MessageTypeEnum.QUERY_TOOLS}`;
-}
+export type BasicMessage = RegisterMessage | JsonRpcRequest;
 
 export interface RegisterMessage {
-  type: `${MessageTypeEnum.REGISTER}`;
+  type: 'register';
   klio_url: string;
   instance: number;
 }
 
+export interface JsonRpcRequest {
+  jsonrpc: '2.0';
+  id: number;
+  method: string;
+  params: object;
+}
 
+export interface JsonRpcResponse {
+  jsonrpc: '2.0';
+  id: number;
+  result: object;
+}
+
+export interface JsonRpcNotification {
+  jsonrpc: '2.0';
+  method: string;
+}

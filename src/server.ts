@@ -4,6 +4,7 @@ import { WebSocketServer } from 'ws';
 import type { ExtendedWebSocket } from './types/websocket.types.js';
 import { classixModule } from './classix/classix.module.js';
 import minimist from 'minimist';
+import bodyParser from 'body-parser';
 
 let port = 8080;
 let host = 'localhost';
@@ -31,7 +32,7 @@ if (args['trust-proxy']) {
 
 const app = express();
 
-//DONTSUBMIT for now only http protocol
+//FIXME DO 17.04.2026: for now only http protocol
 const server = createServer(app);
 
 const wss = new WebSocketServer({ 
@@ -68,16 +69,37 @@ wss.handleUpgrade = function(request, socket, upgradeHead, callback) {
 };
 
 // Set the api endpoint to be able to respond with the correct URL to classix
-classixModule.apiEndpoint = `http://${host}:${port}/api`;
+classixModule.apiEndpoint = `http://${host}:${port}/mcp`;
 
 // Handle incoming connections
 wss.on('connection', (websocket : ExtendedWebSocket, _request) => { classixModule.connected(websocket); });
+
+// Parse json request bodies
+app.use(bodyParser.json());
+
+app.post('/mcp/:id', async (req, res) => {
+  const response = await classixModule.handleMcpPostRequest(req.params['id'], req.body);
+  
+  if ('http_status' in response) {
+    // Error response
+    res.status(response.http_status);
+    if (response.text) {
+      res.send(response.text);
+    }
+    res.end();
+  } else {
+    // Regular jsonrpc response
+    res.json(response);
+  }
+});
+
+
 
 
 
 
 console.log(`ClassiX-Endpoint at:      ws://${host}:${port}/classix`);
-console.log(`API endpoint at:        http://${host}:${port}/api`);
+console.log(`API endpoint at:        ${classixModule.apiEndpoint}`);
 console.log('\n');
 server.listen(port);
 
