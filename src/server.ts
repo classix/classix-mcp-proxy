@@ -15,20 +15,30 @@ let klioUrl = 'https://classix.ai/Klio/chat?agent=';
  * 
  * --port <port number>
  * --host <host name> (just for debug output at the moment)
- * --trust-proxy
+ * --trust-proxy (use ip from x-forward-for header)
  * 
  * ENVIRONMENT variables:
  *  KLIO_URL - overwrite the default KLIO url prefix
+ *  HOST - set the host via environment variable
+ *  POST - set the port via environment variable
+ *  TRUST_PROXY - set to any value to enable
  */
 const args = minimist(process.argv.slice(2)); // parse command line arguments
 
 if (args['port']) {
   port = parseInt(args['port']);
+} else if (process.env['PORT']) {
+  port = parseInt(process.env['PORT'])
 }
+
+
 if (args['host']) {
   host = args['host'];
+} else if (process.env["HOST"]) {
+  host = process.env["HOST"];
 }
-if (args['trust-proxy']) {
+
+if (args['trust-proxy'] || process.env["TRUST_PROXY"]) {
   trustProxy = true;
 }
 
