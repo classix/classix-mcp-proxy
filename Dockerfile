@@ -4,7 +4,7 @@ WORKDIR /app
 
 # Copy package.json first to only build dependencies if they actually changed
 COPY package.json .
-COPY package-lock.json
+COPY package-lock.json .
 RUN npm cpi
 
 # Copy source and remaining files and build
