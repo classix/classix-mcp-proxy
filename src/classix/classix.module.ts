@@ -10,17 +10,19 @@ class ClassiXModule {
   private instances = new Map<string, ClassiX>();
   private nextInstanceId = 0;
 
-  public apiEndpoint = "http://localhost/api";
+  /** The URL which should be used by classix to connect to the correct KLIO chat instance
+   */
+  public klioUrl = "http://localhost/api/";
 
   connected(websocket: ExtendedWebSocket) {
     const cx = new ClassiX(websocket, ++this.nextInstanceId, nonce(this.instances));
     this.instances.set(cx.nonce, cx);
-    console.log(`${cx} connected from ${websocket.ip}`);
+    console.log(`${cx} connected from ${websocket.ip} - URL: ${this.klioUrl}${cx.nonce}`);
 
     const registerMessage: RegisterMessage = {
       type: 'register',
       instance: cx.id,
-      klio_url: `${this.apiEndpoint}/${cx.nonce}`
+      klio_url: `${this.klioUrl}${cx.nonce}`
     };
 
     websocket.on('close', () => {

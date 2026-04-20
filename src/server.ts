@@ -9,13 +9,16 @@ import bodyParser from 'body-parser';
 let port = 8080;
 let host = 'localhost';
 let trustProxy = false;
-
+let klioUrl = 'https://classix.ai/Klio/chat?agent=';
 
 /** CMD options:
  * 
  * --port <port number>
- * --host <host name>
+ * --host <host name> (just for debug output at the moment)
  * --trust-proxy
+ * 
+ * ENVIRONMENT variables:
+ *  KLIO_URL - overwrite the default KLIO url prefix
  */
 const args = minimist(process.argv.slice(2)); // parse command line arguments
 
@@ -27,6 +30,10 @@ if (args['host']) {
 }
 if (args['trust-proxy']) {
   trustProxy = true;
+}
+
+if (process.env['KLIO_URL']) {
+  klioUrl = process.env['KLIO_URL'];
 }
 
 
@@ -69,7 +76,7 @@ wss.handleUpgrade = function(request, socket, upgradeHead, callback) {
 };
 
 // Set the api endpoint to be able to respond with the correct URL to classix
-classixModule.apiEndpoint = `http://${host}:${port}/mcp`;
+classixModule.klioUrl = klioUrl;
 
 // Handle incoming connections
 wss.on('connection', (websocket : ExtendedWebSocket, _request) => { classixModule.connected(websocket); });
@@ -99,7 +106,7 @@ app.post('/mcp/:id', async (req, res) => {
 
 
 console.log(`ClassiX-Endpoint at:      ws://${host}:${port}/classix`);
-console.log(`API endpoint at:        ${classixModule.apiEndpoint}`);
+console.log(`API endpoint at:        http://${host}:${port}/mcp`);
 console.log('\n');
 server.listen(port);
 
