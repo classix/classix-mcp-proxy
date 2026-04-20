@@ -1,1 +1,1 @@
-docker buildx build . --push -t harbor.classix.ai/classix-mcp-proxy:latest
+docker buildx build . --push -t harbor.classix.ai/klio/classix-mcp-proxy:latest
