@@ -38,7 +38,7 @@ class ClassiXModule {
   async handleMcpPostRequest(nonce: string, requestBody: JsonRpcRequest) : Promise<McpResponse> {
     const cx = this.instances.get(nonce);
     if (!cx) {
-      return {http_status: 404, text: "No such classix instacne"};
+      return {http_status: 404, text: "No such classix instance"};
     }
 
     return await cx.sendAwaitResponse(requestBody);
