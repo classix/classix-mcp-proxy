@@ -20,8 +20,9 @@ needle('post', url, JSON.parse(fs.readFileSync(PAYLOAD_JSON, {encoding: 'utf-8'}
   .then(res => {
     if (res.statusCode === 200) {
       console.log("<<<Received response:");
-      if (res.body.result.tools) {
-        console.log(JSON.stringify(res.body.result, null, 2));
+      if (typeof(res.body.error) === 'object') {
+        // A protocol error
+        console.error(`Procotol Error (${res.body.error.code}): ${res.body.error.message}`);
       } else if (res.body.result.content?.length === 1 && res.body.result.content[0].type === "text") {
         // Print out the text content, don't JSON format it
         if (res.body.result.isError) {
@@ -31,6 +32,8 @@ needle('post', url, JSON.parse(fs.readFileSync(PAYLOAD_JSON, {encoding: 'utf-8'}
           // print as regular text
           console.log(res.body.result.content[0].text);
         }
+      } else if (typeof(res.body.result) === 'object') {
+        console.log(JSON.stringify(res.body.result, null, 2));
       } else {
         console.dir(res.body);
       }
