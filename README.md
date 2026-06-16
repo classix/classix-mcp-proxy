@@ -28,8 +28,8 @@ To make classix connect to the local MCP proxy, launch it as follows:
 and login
 
 ### 3. Prepare test script
-Run `npm install` in the `test/call-mcp-tool` directory.
-Copy the agent token form the KLIO URL (from the opened browser window) into the script `test\call-mcp-tool.bat`.
+Run `npm install` in the `test/call-mcp` directory.
+Copy the agent token form the KLIO URL (from the opened browser window) into the script `test\call-mcp.bat`.
 
-### 4. Test tool calls
-Now you can simply drop the JSON files for the corresponding tool calls from the `test` directory onto the `call-mcp-tool.bat` file to execute the tool call against the local classix instance and see its response.
+### 4. Test MCP requests
+Now you can simply drop the JSON files for the corresponding MCP calls from the `test` directory onto the `call-mcp.bat` file to execute the tool call against the local classix instance and see its response.

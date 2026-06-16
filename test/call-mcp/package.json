@@ -1,7 +1,7 @@
 {
-  "name": "call-mcp-tools",
+  "name": "call-mcp",
   "version": "1.0.0",
-  "description": "test project for local mcp server",
+  "description": "test project for local MCP server",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
