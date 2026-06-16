@@ -1,21 +1,25 @@
 /** This module holds the implementation of classix instances
  */
-import type { BasicMessage, JsonRpcNotification, JsonRpcRequest, JsonRpcResponse } from "../types/message.types.js";
+import type { JsonRpcNotification, JsonRpcRequest, JsonRpcResponse, RegisterMessage } from "../types/message.types.js";
 import type { ExtendedWebSocket } from "../types/websocket.types.js";
 import { Subject } from "rxjs";
 
 //FIXME DO 17.04.2026: implement request cancellation
 interface ScheduledRequest {
   message: JsonRpcRequest,
-  onComplete: (response: JsonRpcResponse) => void;
+  onComplete: (response: JsonRpcResponse) => void; // onComplete is not set for JsonRpcNotification
 };
+
+interface ScheduledNotification {
+  message: JsonRpcNotification;
+}
 
 
 export class ClassiX {
   private nextMessageId = 0;
 
   private currentRequest: ScheduledRequest | null = null;
-  private queuedRequests: ScheduledRequest[] = [];
+  private queuedRequests: (ScheduledRequest | ScheduledNotification)[] = [];
 
   /** All notifications sent from this classix instance are published on this subject
    */
@@ -42,8 +46,15 @@ export class ClassiX {
   }
 
 
-  send(message: BasicMessage) {
+  /** This method is only used by the classix module to send the register message to the connected classix instance
+   */
+  send(message: RegisterMessage) {
     this.websocket.send(JSON.stringify(message));
+  }
+
+
+  sendNotification(message: JsonRpcNotification) {
+    this.scheduleRequest({message}); // notifications have no message id and no completion handler
   }
 
 
@@ -65,7 +76,7 @@ export class ClassiX {
     });
   }
 
-  private scheduleRequest(request: ScheduledRequest) {
+  private scheduleRequest(request: ScheduledRequest | ScheduledNotification) {
     this.queuedRequests.push(request);
     this.trySendNextRequest();
   }
@@ -89,8 +100,14 @@ export class ClassiX {
 
   private trySendNextRequest() {
     if (!this.currentRequest && this.queuedRequests.length > 0) {
-      this.currentRequest = this.queuedRequests.shift()!;
-      this.websocket.send(JSON.stringify(this.currentRequest.message));
+      let nextRequest = this.queuedRequests.shift()!;
+      this.websocket.send(JSON.stringify(nextRequest.message));
+      if ('onComplete' in nextRequest) {
+        this.currentRequest = nextRequest;
+      } else {
+        // We sent a notification which expects to response -> try to send the next message right after it
+        this.trySendNextRequest();
+      }
     }
   }
 

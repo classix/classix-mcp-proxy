@@ -36,12 +36,25 @@ class ClassiXModule {
 
 
 
-  async handleMcpPostRequest(nonce: string, requestBody: JsonRpcRequest) : Promise<McpResponse> {
+  async handleMcpPostRequest(nonce: string, requestBody: JsonRpcRequest | JsonRpcNotification) : Promise<McpResponse> {
     const cx = this.instances.get(nonce);
     if (!cx) {
       return {http_status: 404, text: "No such classix instance"};
     }
 
+    if (!('id' in requestBody)){
+      if (requestBody.method.startsWith("notifications/")) {
+        // A notification -> we don't expect a response from classix, so no await here
+        cx.sendNotification(requestBody);
+        return {http_status: 202}; // Return 202 ACCEPTED for client->server notifications as specified
+      } else {
+        // An RPC request without an id?
+        console.warn(`Ignored invalid rpc request: ${JSON.stringify(requestBody)}`);
+        return {http_status: 400};
+      }
+    }
+
+    // A regular jsonrpc request
     return await cx.sendAwaitResponse(requestBody);
   }
 
