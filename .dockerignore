@@ -1,6 +1,9 @@
 # Compiled output
 /dist
 
+# Testing scripts
+/test
+
 # Node
 /node_modules
 
