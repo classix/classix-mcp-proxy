@@ -94,6 +94,7 @@ wss.on('connection', (websocket : ExtendedWebSocket, _request) => { classixModul
 // Parse json request bodies
 app.use(bodyParser.json());
 
+// Handle synchronous MCP requests via POST
 app.post('/mcp/:id', async (req, res) => {
   const response = await classixModule.handleMcpPostRequest(req.params['id'], req.body);
   
@@ -110,6 +111,39 @@ app.post('/mcp/:id', async (req, res) => {
   }
 });
 
+// Handle event notification streams via GET
+app.get('/mcp/:id', (req, res) => {
+  // The client must set the correct accept header
+  if (!req.accepts('text/event-stream')) {
+    res.sendStatus(406);
+    return;
+  }
+
+  try {
+    const observable = classixModule.handleMcpNotifications(req.params['id']);
+    // Establish SSE stream connection
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+    
+    
+    const subscription = observable.subscribe({
+      // Forward any notification that classix sends over the event stream
+      next: notification => { res.write(`data: ${JSON.stringify(notification)}\n\n`); }, 
+
+      // Close the SSE connection if classix disconnected
+      complete: () => { res.end(); } 
+    });
+
+    // Stop listening to classix events if the client closes this connection
+    res.on('close', () => subscription.unsubscribe());
+
+  } catch (err: any) {
+    res.status(404);
+    res.send(err.message);
+  }
+});
 
 
 

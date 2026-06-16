@@ -1,8 +1,9 @@
 
-import { type JsonRpcRequest, type JsonRpcResponse, type RegisterMessage } from "../types/message.types.js";
+import { type JsonRpcNotification, type JsonRpcRequest, type JsonRpcResponse, type RegisterMessage } from "../types/message.types.js";
 import type { ExtendedWebSocket } from "../types/websocket.types.js";
 import { nonce } from "../utility/nonce.js";
 import { ClassiX } from "./classix.class.js";
+import { Observable } from "rxjs";
 
 type McpResponse = JsonRpcResponse | {http_status: number, text?: string};
 
@@ -44,6 +45,17 @@ class ClassiXModule {
     return await cx.sendAwaitResponse(requestBody);
   }
 
+  /** Returns the notifications observable for the instance associated with the given nonce
+   */
+  handleMcpNotifications(nonce: string) : Observable<JsonRpcNotification> {
+    const cx = this.instances.get(nonce);
+    if (!cx) {
+      throw new Error("No such classix instance");
+    }
+
+    return cx.notifications$;
+  }
+  
 }
 
 export const classixModule = new ClassiXModule();

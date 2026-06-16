@@ -2,6 +2,7 @@
  */
 import type { BasicMessage, JsonRpcNotification, JsonRpcRequest, JsonRpcResponse } from "../types/message.types.js";
 import type { ExtendedWebSocket } from "../types/websocket.types.js";
+import { Subject } from "rxjs";
 
 //FIXME DO 17.04.2026: implement request cancellation
 interface ScheduledRequest {
@@ -16,10 +17,25 @@ export class ClassiX {
   private currentRequest: ScheduledRequest | null = null;
   private queuedRequests: ScheduledRequest[] = [];
 
+  /** All notifications sent from this classix instance are published on this subject
+   */
+  private notifications = new Subject<JsonRpcNotification>();
+
+  /** Public notifications observable to subscribe to
+   */
+  public get notifications$() {
+    return this.notifications.asObservable();
+  }
+
   constructor(private websocket: ExtendedWebSocket, public readonly id: number, public readonly nonce: string) {
 
     this.websocket.on('message', (data) => {
       this.handleResponse(JSON.parse(data.toString()));
+    });
+
+    // Complete the notifications observable if classix closes the connection.
+    this.websocket.on('close', () => {
+      this.notifications.complete();
     });
 
     //FIXME DO 17.04.2026: how to handle 'error' event?
@@ -61,6 +77,9 @@ export class ClassiX {
       this.currentRequest.onComplete(response);
       this.currentRequest = null;
       this.trySendNextRequest();
+    } else if ('method' in response) {
+      // A JSON notification -> notify all potentially listening clients
+      this.notifications.next(response);
     } else {
       // ignore other responses
       console.warn(`Ignored json rpc response from classix: ${JSON.stringify(response)}`);
