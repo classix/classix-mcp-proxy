@@ -105,7 +105,7 @@ export class ClassiX {
       if ('onComplete' in nextRequest) {
         this.currentRequest = nextRequest;
       } else {
-        // We sent a notification which expects to response -> try to send the next message right after it
+        // We sent a notification which expects no response -> try to send the next message right after it
         this.trySendNextRequest();
       }
     }
