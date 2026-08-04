@@ -3,7 +3,7 @@
   "id": 1,
   "method": "tools/call",
   "params": {
-    "name": "query_documentation",
+    "name": "lookup_documentation",
     "arguments": {
       "module": "cxPerson",
       "window": "ListWin"
