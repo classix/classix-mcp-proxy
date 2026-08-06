@@ -2,7 +2,8 @@
   "jsonrpc": "2.0",
   "method": "notifications/conversation/completed",
   "params": {
-    "reason": "timeout",
-    "conversationId": "..."
+    "reason": "completed",
+    "conversationId": "...",
+    "finalResponse": "Die Aktion wurde erfolgreich ausgeführt"
   }
 }
