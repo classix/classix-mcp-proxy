@@ -1,0 +1,11 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "ask_user",
+    "arguments": {
+      "question": "Was ist die Antwort auf alle Fragen?"
+    }
+  }
+}
