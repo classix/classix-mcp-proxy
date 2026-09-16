@@ -2,50 +2,38 @@ import express from 'express';
 import { createServer } from 'http';
 import { WebSocketServer } from 'ws';
 import type { ExtendedWebSocket } from './types/websocket.types.js';
-import { classixModule } from './classix/classix.module.js';
+import { ClassiXModule } from './classix/classix.module.js';
 import minimist from 'minimist';
 import bodyParser from 'body-parser';
-
-let port = 8080;
-let host = 'localhost';
-let trustProxy = false;
-let klioUrl = 'https://classix.ai/Klio/chat?agent=';
 
 /** CMD options:
  * 
  * --port <port number>
- * --host <host name> (just for debug output at the moment)
- * --trust-proxy (use ip from x-forward-for header)
+ * --host <host name>            just for debug output at the moment
+ * --trust-proxy <true/false>    set to 'true' to use ip from x-forward-for header (default = false)
+ * --klio-url <url>              overwrite the default KLIO url prefix - this is being sent to classix and returned by OpenMcpConnection
+ * --custom-id <true|false>      set to 'true' to allow classix to choose the endpoint id by connecting to /classix/<id>.
+ *                               The MCP endpoint will then be /mcp/<id>.
+ *                               This disables the automatic generation of unique ids for identifying the classix instance.
+ *                               This results in potentially guessable endpoint ids, but may be useful when stable endpoints are needed (eg. vscode mcp servers)
+ *                               (default = false)
  * 
  * ENVIRONMENT variables:
  *  KLIO_URL - overwrite the default KLIO url prefix
  *  HOST - set the host via environment variable
  *  POST - set the port via environment variable
- *  TRUST_PROXY - set to any value to enable
+ *  TRUST_PROXY - set to 'true' to enable
+ *  CUSTOM_ID - set to 'true'  to enable
  */
 const args = minimist(process.argv.slice(2)); // parse command line arguments
 
-if (args['port']) {
-  port = parseInt(args['port']);
-} else if (process.env['PORT']) {
-  port = parseInt(process.env['PORT'])
-}
+const port = parseInt(args['port'] ?? process.env['PORT'] ?? '8080');
+const host = args['host'] ?? process.env['HOST'] ?? 'localhost';
+const trustProxy = String(args['trust-proxy'] ?? process.env['TRUST_PROXY'] ?? 'false').toLowerCase() === 'true';
+const klioUrl = args['klio-url'] ?? process.env['KLIO_URL'] ?? 'https://classix.ai/Klio/chat?agent=';
+const customId = String(args['custom-id'] ?? process.env['CUSTOM_ID'] ?? 'false').toLowerCase() === 'true';
 
-
-if (args['host']) {
-  host = args['host'];
-} else if (process.env["HOST"]) {
-  host = process.env["HOST"];
-}
-
-if (args['trust-proxy'] || process.env["TRUST_PROXY"]) {
-  trustProxy = true;
-}
-
-if (process.env['KLIO_URL']) {
-  klioUrl = process.env['KLIO_URL'];
-}
-
+const classixModule = new ClassiXModule(klioUrl, customId);
 
 const app = express();
 
@@ -54,13 +42,7 @@ const server = createServer(app);
 
 const wss = new WebSocketServer({ 
   server, 
-  verifyClient: (info, cb) => {
-    if (info.req.url !== "/classix") {
-      return cb(false, 404, 'Unknown websocket endpoint');
-    }
-
-    return cb(true); // accept ws connection
-  }
+  verifyClient: classixModule.verifyWebsocketClient
 });
 
 
@@ -84,9 +66,6 @@ wss.handleUpgrade = function(request, socket, upgradeHead, callback) {
     callback(websocket, request);
   });
 };
-
-// Set the api endpoint to be able to respond with the correct URL to classix
-classixModule.klioUrl = klioUrl;
 
 // Handle incoming connections
 wss.on('connection', (websocket : ExtendedWebSocket, _request) => { classixModule.connected(websocket); });

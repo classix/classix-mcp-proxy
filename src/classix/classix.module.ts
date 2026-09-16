@@ -3,20 +3,26 @@ import { type JsonRpcNotification, type JsonRpcRequest, type JsonRpcResponse, ty
 import type { ExtendedWebSocket } from "../types/websocket.types.js";
 import { nonce } from "../utility/nonce.js";
 import { ClassiX } from "./classix.class.js";
+import type { IncomingMessage } from "http";
 import { Observable } from "rxjs";
+import { WebSocket } from "ws";
 
 type McpResponse = JsonRpcResponse | {http_status: number, text?: string};
 
-class ClassiXModule {
+export class ClassiXModule {
   private instances = new Map<string, ClassiX>();
   private nextInstanceId = 0;
 
-  /** The URL which should be used by classix to connect to the correct KLIO chat instance
+  /** 
+   * @param klioUrl The URL which should be used by classix to connect to the correct KLIO chat instance.
+   *                 This value is overwritten in server.ts
+   * @param customId true = classix may select its own /mcp endpoint id instead of the auto generated nonce based endpoint
    */
-  public klioUrl = "http://localhost/api/";
+  constructor(private klioUrl: string, private customId: boolean) {}
+
 
   connected(websocket: ExtendedWebSocket) {
-    const cx = new ClassiX(websocket, ++this.nextInstanceId, nonce(this.instances));
+    const cx = new ClassiX(websocket, ++this.nextInstanceId, this.getEndPointId(websocket.path) ?? nonce(this.instances));
     this.instances.set(cx.nonce, cx);
     console.log(`${cx} connected from ${websocket.ip} - URL: ${this.klioUrl}${cx.nonce}`);
 
@@ -67,8 +73,39 @@ class ClassiXModule {
     }
 
     return cx.notifications$;
-  }
-  
-}
+  } 
 
-export const classixModule = new ClassiXModule();
+  /** Extracts the endpoint id specified in the classix websocket endpoint path in custom endpoint id mode.
+   *  Returns invalid if the path contains no id.
+   */
+  private getEndPointId(endPointPath: string) {
+    // We allow almost all characters in the here
+    return /^\/classix\/([^/?&#]+)$/.exec(endPointPath)?.[1];
+  }
+
+  /** Verify client function for the websocket server to use.
+   */
+  verifyWebsocketClient: WebSocket.VerifyClientCallbackAsync<IncomingMessage> = (info, cb) => {
+    if (this.customId) {
+      // classix MAY select an endpoint id by specfiying it as /classix/<id>
+      const id = this.getEndPointId(info.req.url ?? '');
+      if (id) {
+        if (this.instances.has(id)) {
+          // No two classix instances with the same endpoint id allowed
+          console.warn(`Rejected incoming classix connection on ${info.req.url}. Endpoint is already in use.`);
+          return cb(false, 409, `Endpoint id ${id} is already in use`);
+        }
+        // otherwise accept ws connection
+        return cb(true);
+      }
+    }
+
+    // in both default and custon endpoint mode we support the dynamic default endpoint
+    if (info.req.url === "/classix") {
+      return cb(true); // accept ws connection
+    }
+
+    // Reject all other endpoints
+    return cb(false, 404, 'Unknown websocket endpoint');
+  };
+}

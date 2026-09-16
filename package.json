@@ -9,7 +9,7 @@
     "start_dev": "node --enable-source-maps .",
     "build": "tsc",
     "watch": "tsc -w",
-    "develop": "nodemon --ignore dist --exec \"npm run build && npm run start_dev\" -e ts"
+    "develop": "nodemon --ignore dist --exec \"npm run build && npm run start_dev --\" -e ts"
   },
   "repository": {
     "type": "git",
