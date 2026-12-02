@@ -1,6 +1,7 @@
 /** This module holds the implementation of classix instances
  */
-import type { JsonRpcNotification, JsonRpcRequest, JsonRpcResponse, RegisterMessage } from "../types/message.types.js";
+import type { JsonRpcNotification, JsonRpcRequest, JsonRpcResponse, RegisteredMessage, RegisterMessage } from "../types/message.types.js";
+import { JSONRPC_METHOD_NOT_FOUND, JSONRPC_PROXY_DISCONNECTED, jsonRpcError } from "../types/message.types.js";
 import type { ExtendedWebSocket } from "../types/websocket.types.js";
 import { Subject } from "rxjs";
 
@@ -14,6 +15,12 @@ interface ScheduledNotification {
   message: JsonRpcNotification;
 }
 
+
+/** Request methods which classix does not implement and which are answered by the proxy directly with "method not found" for older classix versions.
+ *  Newer MCP clients (eg. Claude Code) start with "server/discover" and fall back to "initialize" on -32601.
+ *  Old classix versions did not reply with the corresponding protocol error to such messages, which resulted in a timeout/failed connection.
+ */
+const UNSUPPORTED_METHODS = new Set(['server/discover']);
 
 export class ClassiX {
   private nextMessageId = 0;
@@ -31,18 +38,32 @@ export class ClassiX {
     return this.notifications.asObservable();
   }
 
+  /** classix minor version of the connected classix instance
+   */
+  private minorVersion = 248708; // assume last classix version before 'registered' notification
+
   constructor(private websocket: ExtendedWebSocket, public readonly id: number, public readonly nonce: string) {
 
     this.websocket.on('message', (data) => {
-      this.handleResponse(JSON.parse(data.toString()));
+      const message: JsonRpcResponse | JsonRpcNotification | RegisteredMessage = JSON.parse(data.toString());
+      if ('type' in message) {
+        // Register message
+        this.minorVersion = parseInt(message.minor);
+      } else {
+        // JSONRPC request/notification
+        this.handleResponse(message);
+      }
     });
 
-    // Complete the notifications observable if classix closes the connection.
+    // Fail all pending requests and complete the notifications observable if classix closes the connection.
     this.websocket.on('close', () => {
+      this.failAllPending(JSONRPC_PROXY_DISCONNECTED, 'ClassiX closed the connection before answering the request');
       this.notifications.complete();
     });
 
-    //FIXME DO 17.04.2026: how to handle 'error' event?
+    this.websocket.on('error', (err) => {
+      console.warn(`${this}: websocket error: ${err.message}`);
+    });
   }
 
 
@@ -64,6 +85,13 @@ export class ClassiX {
     const originalRequestId = message.id;
     message.id = this.nextMessageId++;
 
+    if (this.minorVersion < 248988 && UNSUPPORTED_METHODS.has(message.method)) {
+      // Backwards compatibiliy: ClassiX ignored unsupported RPC requests instead of responding with the corresponding 
+      //                         RPC eror, which for server/discover resulted in MCP connection timeouts.
+      return jsonRpcError(originalRequestId, JSONRPC_METHOD_NOT_FOUND, `Method not found: ${message.method}`)
+    }
+
+
     return new Promise((resolve, _reject) => {
       this.scheduleRequest({
         message,
@@ -81,33 +109,44 @@ export class ClassiX {
     this.trySendNextRequest();
   }
 
+  private failAllPending(code: number, message: string) {
+    const pending = [
+      ...(this.currentRequest ? [this.currentRequest] : []),
+      ...this.queuedRequests.filter((r): r is ScheduledRequest => 'onComplete' in r)
+    ];
+    this.currentRequest = null;
+    this.queuedRequests = [];
+    for (const request of pending) {
+      request.onComplete(jsonRpcError(request.message.id, code, message));
+    }
+  }
+
 
   private handleResponse(response: JsonRpcResponse | JsonRpcNotification) {
-    if ('id' in response && response.id === this.currentRequest?.message.id) {
+    if ('id' in response && this.currentRequest && response.id === this.currentRequest.message.id) {
       // Current request completed
-      this.currentRequest.onComplete(response);
+      const request = this.currentRequest;
       this.currentRequest = null;
+      request.onComplete(response);
       this.trySendNextRequest();
     } else if ('method' in response) {
       // A JSON notification -> notify all potentially listening clients
       this.notifications.next(response);
     } else {
       // ignore other responses
-      console.warn(`Ignored json rpc response from classix: ${JSON.stringify(response)}`);
+      console.warn(`${this}: ignored json rpc response from classix: ${JSON.stringify(response)}`);
     }
   }
 
 
   private trySendNextRequest() {
-    if (!this.currentRequest && this.queuedRequests.length > 0) {
-      let nextRequest = this.queuedRequests.shift()!;
+    while (!this.currentRequest && this.queuedRequests.length > 0) {
+      const nextRequest = this.queuedRequests.shift()!;
       this.websocket.send(JSON.stringify(nextRequest.message));
       if ('onComplete' in nextRequest) {
         this.currentRequest = nextRequest;
-      } else {
-        // We sent a notification which expects no response -> try to send the next message right after it
-        this.trySendNextRequest();
       }
+      // Notifications expect no response -> continue with the next message right after it
     }
   }
 

@@ -4,7 +4,7 @@ const fs = require('fs');
 // CMD line Parameters
 const args = require('minimist')(process.argv.slice(2));
 
-const BASE_URL = args['url'] ?? 'http://localhost:8080/mcp/';
+const BASE_URL = args['url'] ?? 'http://localhost:9999/mcp/';
 const PAYLOAD_JSON = args['payload'];
 const TOKEN = args['token'];
 

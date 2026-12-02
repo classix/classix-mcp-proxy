@@ -22,7 +22,7 @@ And let the process run
 ### 2. Launch classix
 To make classix connect to the local MCP proxy, launch it as follows:
 
-    SET CX_MCP_PROXY_ENDPOINT=ws://localhost:8080/classix/local
+    SET CX_MCP_PROXY_ENDPOINT=ws://localhost:9999/classix/local
     cxas <bindir/dlloption>
 
 and login

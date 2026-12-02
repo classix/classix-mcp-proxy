@@ -27,7 +27,7 @@ import bodyParser from 'body-parser';
  */
 const args = minimist(process.argv.slice(2)); // parse command line arguments
 
-const port = parseInt(args['port'] ?? process.env['PORT'] ?? '8080');
+const port = parseInt(args['port'] ?? process.env['PORT'] ?? '9999');
 const host = args['host'] ?? process.env['HOST'] ?? 'localhost';
 const trustProxy = String(args['trust-proxy'] ?? process.env['TRUST_PROXY'] ?? 'false').toLowerCase() === 'true';
 const klioUrl = args['klio-url'] ?? process.env['KLIO_URL'] ?? 'https://classix.ai/Klio/chat?agent=';

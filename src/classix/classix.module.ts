@@ -1,5 +1,5 @@
 
-import { type JsonRpcNotification, type JsonRpcRequest, type JsonRpcResponse, type RegisterMessage } from "../types/message.types.js";
+import type { JsonRpcNotification, JsonRpcRequest, JsonRpcResponse, RegisterMessage } from "../types/message.types.js";
 import type { ExtendedWebSocket } from "../types/websocket.types.js";
 import { nonce } from "../utility/nonce.js";
 import { ClassiX } from "./classix.class.js";
